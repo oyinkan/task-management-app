@@ -1,0 +1,1 @@
+# Fixing Blank Page Issue&#10;&#10;1. [✅] Fix src/main.js with proper Vue 3 structure&#10;2. [✅] Fix src/App.vue with proper script setup syntax&#10;3. [✅] Fix src/components/AllTasks.vue with Composition API&#10;4. [ ] Test with npm run dev
