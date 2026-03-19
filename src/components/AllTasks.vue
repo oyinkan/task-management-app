@@ -8,6 +8,7 @@
         {{ task }}
       </li>
     </ul>
+    <a href="/add-task">Add New Task</a>
   </div>
 </template>
 
