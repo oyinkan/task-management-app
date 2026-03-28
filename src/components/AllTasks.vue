@@ -19,7 +19,10 @@
             }}</span>
             <span class="badge due-date">{{ formatDate(task.dueDate) }}</span>
           </div>
-          <button class="btn-delete" @click="deleteTask(task.id)">Delete</button>
+          <div class="actions">
+            <button class="btn-update" @click="openEditModal(task)">Edit</button>
+            <button class="btn-delete" @click="deleteTask(task.id)">Delete</button>
+          </div>
         </div>
       </div>
 
@@ -35,7 +38,10 @@
             }}</span>
             <span class="badge due-date">{{ formatDate(task.dueDate) }}</span>
           </div>
-          <button class="btn-delete" @click="deleteTask(task.id)">Delete</button>
+          <div class="actions">
+            <button class="btn-update" @click="openEditModal(task)">Edit</button>
+            <button class="btn-delete" @click="deleteTask(task.id)">Delete</button>
+          </div>
         </div>
       </div>
 
@@ -51,7 +57,39 @@
             }}</span>
             <span class="badge due-date">{{ formatDate(task.dueDate) }}</span>
           </div>
-          <button class="btn-delete" @click="deleteTask(task.id)">Delete</button>
+          <div class="actions">
+            <button class="btn-update" @click="openEditModal(task)">Edit</button>
+            <button class="btn-delete" @click="deleteTask(task.id)">Delete</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="showEditModal" class="modal-overlay" @click.self="closeEditModal">
+      <div class="modal">
+        <div class="modal-header">
+          <h2>Update Task</h2>
+          <button class="btn-close" @click="closeEditModal">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div class="form-group">
+            <label for="edit-status">Status:</label>
+            <select id="edit-status" v-model="editForm.status">
+              <option value="To do">To do</option>
+              <option value="In progress">In progress</option>
+              <option value="Done">Done</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="edit-dueDate">Due Date:</label>
+            <input id="edit-dueDate" v-model="editForm.dueDate" type="date" />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn-cancel" @click="closeEditModal">Cancel</button>
+          <button class="btn-save" @click="updateTask" :disabled="isUpdating">
+            {{ isUpdating ? 'Saving...' : 'Save Changes' }}
+          </button>
         </div>
       </div>
     </div>
@@ -66,6 +104,31 @@ import { ref, computed, onMounted } from 'vue'
 const tasks = ref([])
 const isLoading = ref(true)
 const fetchError = ref('')
+const showEditModal = ref(false)
+const isUpdating = ref(false)
+const editForm = ref({
+  id: null,
+  status: "To do",
+  dueDate: "",
+})
+
+const openEditModal = (task) => {
+  editForm.value = {
+    id: task.id,
+    status: task.status || "To do",
+    dueDate: task.dueDate ? task.dueDate.split('T')[0] : "",
+  }
+  showEditModal.value = true
+}
+
+const closeEditModal = () => {
+  showEditModal.value = false
+  editForm.value = {
+    id: null,
+    status: "To do",
+    dueDate: "",
+  }
+}
 
 const toDoTasks = computed(() =>
   tasks.value.filter((t) => (t.status || 'To do').toLowerCase() === 'to do'),
@@ -111,13 +174,50 @@ const deleteTask = async (id) => {
     if (!response.ok) {
       throw new Error(`HTTP Error ${response.status}`)
     }
-    // Remove the deleted task from the local state
     tasks.value = tasks.value.filter((t) => t.id !== id)
   } catch (error) {
     console.error('Failed to delete task:', error)
     alert('Failed to delete task. Please try again.')
   }
 }
+
+const updateTask = async () => {
+  if (!editForm.value.id) {
+    console.warn('Task ID is missing, cannot update task.')
+    return
+  }
+  isUpdating.value = true
+  try {
+    const response = await fetch(`http://localhost:8080/tasks/${editForm.value.id}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        status: editForm.value.status,
+        dueDate: editForm.value.dueDate,
+      }),
+    })
+    if (!response.ok) {
+      throw new Error(`HTTP Error ${response.status}`)
+    }
+    const updatedTask = await response.json()
+    const index = tasks.value.findIndex((t) => t.id === editForm.value.id)
+    if (index !== -1) {
+      // Use Vue reactivity by reassigning the array element
+      const updatedTasks = [...tasks.value]
+      updatedTasks[index] = { ...updatedTasks[index], ...updatedTask }
+      tasks.value = updatedTasks
+    }
+    closeEditModal()
+  } catch (error) {
+    console.error('Failed to update task:', error)
+    alert('Failed to update task. Please try again.')
+  } finally {
+    isUpdating.value = false
+  }
+}
+
 </script>
 
 <style scoped>
@@ -220,6 +320,7 @@ const deleteTask = async (id) => {
   align-items: center;
   gap: 0.5rem;
   flex-wrap: wrap;
+  margin-bottom: 0.75rem;
 }
 
 .badge {
@@ -246,6 +347,45 @@ const deleteTask = async (id) => {
   background: #5066a9;
 }
 
+.actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.btn-update,
+.btn-delete {
+  flex: 1;
+  padding: 0.5rem;
+  border: none;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    transform 0.15s ease;
+}
+
+.btn-update {
+  background: #4c7cf3;
+  color: #fff;
+}
+
+.btn-update:hover {
+  background: #355ec1;
+  transform: translateY(-2px);
+}
+
+.btn-delete {
+  background: #e74c3c;
+  color: #fff;
+}
+
+.btn-delete:hover {
+  background: #c0392b;
+  transform: translateY(-2px);
+}
+
 .add-task-link {
   display: inline-block;
   margin-top: 1.5rem;
@@ -263,5 +403,165 @@ const deleteTask = async (id) => {
 .add-task-link:hover {
   background: #355ec1;
   transform: translateY(-1px);
+}
+
+/* Modal Styles */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  animation: fadeIn 0.3s ease;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.modal {
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  width: 90%;
+  max-width: 450px;
+  animation: slideUp 0.3s ease;
+}
+
+@keyframes slideUp {
+  from {
+    transform: translateY(50px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.modal-header {
+  padding: 1.5rem;
+  border-bottom: 1px solid #e3e9f5;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.modal-header h2 {
+  margin: 0;
+  color: #1c2541;
+  font-size: 1.4rem;
+}
+
+.btn-close {
+  background: none;
+  border: none;
+  font-size: 1.8rem;
+  color: #7a8fa6;
+  cursor: pointer;
+  padding: 0;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.2s ease;
+}
+
+.btn-close:hover {
+  color: #1c2541;
+}
+
+.modal-body {
+  padding: 1.5rem;
+}
+
+.form-group {
+  margin-bottom: 1.2rem;
+}
+
+.form-group:last-child {
+  margin-bottom: 0;
+}
+
+.form-group label {
+  display: block;
+  margin-bottom: 0.5rem;
+  color: #1c2541;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.form-group select,
+.form-group input {
+  width: 100%;
+  padding: 0.75rem;
+  border: 2px solid #e3e9f5;
+  border-radius: 8px;
+  font-size: 1rem;
+  font-family: inherit;
+  transition: border-color 0.2s ease;
+  box-sizing: border-box;
+}
+
+.form-group select:focus,
+.form-group input:focus {
+  outline: none;
+  border-color: #4c7cf3;
+  box-shadow: 0 0 0 3px rgba(76, 124, 243, 0.1);
+}
+
+.modal-footer {
+  padding: 1.5rem;
+  border-top: 1px solid #e3e9f5;
+  display: flex;
+  gap: 0.75rem;
+  justify-content: flex-end;
+}
+
+.btn-cancel,
+.btn-save {
+  padding: 0.75rem 1.5rem;
+  border: none;
+  border-radius: 6px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    transform 0.15s ease;
+}
+
+.btn-cancel {
+  background: #e3e9f5;
+  color: #1c2541;
+}
+
+.btn-cancel:hover {
+  background: #d1d9e6;
+}
+
+.btn-save {
+  background: #4c7cf3;
+  color: #fff;
+}
+
+.btn-save:hover:not(:disabled) {
+  background: #355ec1;
+  transform: translateY(-2px);
+}
+
+.btn-save:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 </style>
